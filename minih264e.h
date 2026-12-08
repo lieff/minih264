@@ -371,8 +371,9 @@ void H264E_set_vbv_state(
 #include <endian.h>
 #elif defined(__APPLE__)
 #include <libkern/OSByteOrder.h>
-#define __BYTE_ORDER BYTE_ORDER
-#define __BIG_ENDIAN BIG_ENDIAN
+// OSByteOrder.h does not define BYTE_ORDER or BIG_ENDIAN, use the compiler macros
+#define __BYTE_ORDER __BYTE_ORDER__
+#define __BIG_ENDIAN __ORDER_BIG_ENDIAN__
 #elif defined(__OpenBSD__) || defined(__NetBSD__) || defined(__FreeBSD__) || defined(__DragonFly__)
 #include <sys/endian.h>
 #elif defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__)
