@@ -337,7 +337,17 @@ void H264E_set_vbv_state(
 #define MAX_LONG_TERM_FRAMES 8 // Max long-term frames count
 #endif
 
-#if !defined(MINIH264_ONLY_SIMD) && (defined(_M_X64) || defined(_M_ARM64) || defined(__x86_64__) || defined(__aarch64__))
+#if defined(_MSC_VER) && defined(_M_ARM64) && !defined(__clang__)
+/* MSVC cannot compile the NEON code (vector brace initialisers): use plain C */
+#define H264E_MSVC_ARM64_PLAIN_C 1
+#endif
+
+#if defined(_MSC_VER)
+#include <intrin.h>
+#include <stdlib.h>
+#endif
+
+#if !defined(MINIH264_ONLY_SIMD) && !defined(H264E_MSVC_ARM64_PLAIN_C) && (defined(_M_X64) || defined(_M_ARM64) || defined(__x86_64__) || defined(__aarch64__))
 /* x64 always have SSE2, arm64 always have neon, no need for generic code */
 #define MINIH264_ONLY_SIMD
 #endif /* SIMD checks... */
@@ -349,7 +359,7 @@ void H264E_set_vbv_state(
 #else
 #include <emmintrin.h>
 #endif
-#elif defined(__ARM_NEON) || defined(__aarch64__)
+#elif (defined(__ARM_NEON) || defined(__aarch64__)) && !defined(H264E_MSVC_ARM64_PLAIN_C)
 #define H264E_ENABLE_NEON 1
 #include <arm_neon.h>
 #else
@@ -7299,7 +7309,7 @@ static unsigned h264e_bs_byte_align(bs_t *bs)
 static void h264e_bs_put_golomb(bs_t *bs, unsigned val)
 {
 #ifdef __arm__
-    int size = 32 - __clz(val + 1);
+    int size = 32 - h264e_clz(val + 1);
 #else
     int size = 0;
     unsigned t = val + 1;
@@ -8169,7 +8179,7 @@ static void init_vft(int enableNEON)
 /**
 *   Count of leading zeroes
 */
-static unsigned __clz(unsigned v)
+static unsigned h264e_clz(unsigned v)
 {
 #if defined(_MSC_VER)
     unsigned long nbit;
@@ -8194,7 +8204,7 @@ static unsigned __clz(unsigned v)
 */
 static int bitsize_ue(int v)
 {
-    return 2*(32 - __clz(v + 1)) - 1;
+    return 2*(32 - h264e_clz(v + 1)) - 1;
 }
 
 /**
@@ -8222,7 +8232,7 @@ static uint32_t mul32x32shr16(uint32_t x, uint32_t y)
 */
 static uint32_t div_q16(uint32_t numer, uint32_t denum)
 {
-    unsigned f = 1 << __clz(denum);
+    unsigned f = 1 << h264e_clz(denum);
     do
     {
         denum = denum * f >> 16;
